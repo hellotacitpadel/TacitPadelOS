@@ -103,11 +103,25 @@ const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 
 const formatScheduledDate = (isoDate: string): string => {
 	try {
-		const dt = new Date(isoDate)
-		// Notion stores scheduled dates in the venue's local timezone; the ISO string
-		// already carries the correct offset.  Use the parts directly so we don't
-		// double-shift.
+		// Notion returns Scheduled timestamps in UTC; titles use the venue's local
+		// wall time (Asia/Jakarta).  Only take the ISO parts literally when the
+		// string carries no offset (naive local time or date-only).
 		const parts = isoDate.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
+		const hasOffset = /T\d{2}:\d{2}.*(Z|[+-]\d{2}:\d{2})\s*$/.test(isoDate)
+		if (parts && hasOffset) {
+			const local = new Intl.DateTimeFormat("en-GB", {
+				timeZone: "Asia/Jakarta",
+				year: "2-digit",
+				month: "2-digit",
+				day: "2-digit",
+				hour: "2-digit",
+				minute: "2-digit",
+				hourCycle: "h23",
+			}).formatToParts(new Date(isoDate))
+			const get = (type: string) => local.find((part) => part.type === type)?.value ?? ""
+			const monthIdx = parseInt(get("month"), 10) - 1
+			return `${get("day")}${MONTH_ABBR[monthIdx]}${get("year")} ${get("hour")}:${get("minute")}`
+		}
 		if (parts) {
 			const [, , mon, day, hh, mm] = parts
 			const monthIdx = parseInt(mon, 10) - 1
